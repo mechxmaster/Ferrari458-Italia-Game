@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="description" content="Drive a high-performance 3D supercar in an open world environment. Experience loop-de-loops, huge stunt jumps, drifting physics, procedural audio engine, day/night cycles, and custom paint picker. Responsive keyboard and mobile touch controls.">
+  <title>Asphalt Antigravity - 3D Open World Stunt Driving Game</title>
+  <link rel="stylesheet" href="css/style.css">
+  
+  <!-- Import Map for Modern ES6 Modules -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+        "./controls.js": "./js/controls.js?v=10",
+        "./physics.js": "./js/physics.js?v=10",
+        "./car.js": "./js/car.js?v=10",
+        "./world.js": "./js/world.js?v=10"
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <!-- Three.js Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- HUD/UI Overlay Layer -->
+  <div id="ui-container">
+    
+    <!-- Stats Ring Score -->
+    <div id="score-container" class="glass-panel">
+      <div class="stat-item"><span>Rings: </span><span id="score-val" class="stat-val">0</span></div>
+    </div>
+
+    <!-- Minimap (Top Right) -->
+    <div id="minimap-container" class="glass-panel">
+      <canvas id="minimap-canvas"></canvas>
+    </div>
+
+    <!-- Floating controls (Top Right below Minimap) -->
+    <div id="floating-toggles">
+      <button id="btn-camera" class="touch-btn btn-float" title="Change Camera (Key C)">📷</button>
+      <button id="btn-mute" class="touch-btn btn-float" title="Toggle Sound">🔊</button>
+    </div>
+
+    <!-- Customization Sidebar -->
+    <div id="customizer-panel" class="glass-panel">
+      <h2 class="panel-title">Vehicle Editor</h2>
+      
+      <!-- Paint selection -->
+      <div class="setting-group">
+        <label class="setting-label">Body Paint</label>
+        <div class="color-swatches">
+          <div class="color-swatch active" data-color="#38bdf8" style="background-color: #38bdf8;"></div>
+          <div class="color-swatch" data-color="#ef4444" style="background-color: #ef4444;"></div>
+          <div class="color-swatch" data-color="#22c55e" style="background-color: #22c55e;"></div>
+          <div class="color-swatch" data-color="#eab308" style="background-color: #eab308;"></div>
+          <div class="color-swatch" data-color="#ec4899" style="background-color: #ec4899;"></div>
+          <div class="color-swatch" data-color="#e2e8f0" style="background-color: #e2e8f0;"></div>
+          <div class="color-swatch" data-color="#1e293b" style="background-color: #1e293b;"></div>
+        </div>
+      </div>
+
+      <!-- Metallic gloss -->
+      <div class="setting-group">
+        <label class="setting-label">Metallic Paint</label>
+        <input type="range" id="slider-metallic" min="0" max="1" step="0.05" value="0.9">
+      </div>
+
+      <div class="setting-group">
+        <label class="setting-label">Paint Roughness</label>
+        <input type="range" id="slider-roughness" min="0" max="1" step="0.05" value="0.12">
+      </div>
+
+      <!-- Time of Day toggler -->
+      <div class="setting-group">
+        <label class="setting-label">Time of Day</label>
+        <div class="option-buttons">
+          <button class="btn-option active" data-time="day">☀️ Day</button>
+          <button class="btn-option" data-time="sunset">🌇 Sunset</button>
+          <button class="btn-option" data-time="night">🌙 Night</button>
+        </div>
+      </div>
+
+      <!-- Camera selection toggler -->
+      <div class="setting-group">
+        <label class="setting-label">Camera Angle</label>
+        <div class="option-buttons">
+          <button class="btn-option active" data-cam="chase">Chase</button>
+          <button class="btn-option" data-cam="cockpit">Hood</button>
+          <button class="btn-option" data-cam="free">Free</button>
+        </div>
+      </div>
+
+      <!-- Toggle Touch Overlay on Desktop -->
+      <div class="setting-group" style="margin-top: 10px;">
+        <button id="btn-toggle-touch" class="btn-option" style="width: 100%; font-family: sans-serif; font-weight: normal; grid-column: span 3;" onclick="document.getElementById('touch-controls').classList.toggle('desktop-hidden')">
+          Toggle On-Screen Pedals
+        </button>
+      </div>
+    </div>
+
+    <!-- HUD Dashboard (Bottom Right) -->
+    <div id="hud-dashboard" class="glass-panel">
+      <!-- Speedometer circular gauge -->
+      <svg class="speedometer-svg" viewBox="0 0 200 200">
+        <circle class="speedometer-track" cx="100" cy="100" r="80"></circle>
+        <circle class="speedometer-fill" cx="100" cy="100" r="80"></circle>
+      </svg>
+      <div id="speed-readout">0</div>
+      <div class="speed-unit">KM/H</div>
+      <div id="gear-readout">P</div>
+    </div>
+
+    <!-- Virtual Touch controls layout (Bottom) -->
+    <div id="touch-controls" class="desktop-hidden">
+      <!-- Steering group (Bottom Left) -->
+      <div class="touch-group">
+        <button id="btn-left" class="touch-btn steering">◀</button>
+        <button id="btn-right" class="touch-btn steering">▶</button>
+      </div>
+
+      <!-- Acceleration & Braking group (Bottom Right) -->
+      <div class="touch-group" style="align-items: flex-end; position: relative;">
+        <!-- Reset Button floated above -->
+        <button id="btn-reset" class="touch-btn" title="Reset Car Position (Key R)">🔄</button>
+        
+        <button id="btn-handbrake" class="touch-btn" title="Handbrake (Space)">DRIFT</button>
+        <button id="btn-brake" class="touch-btn pedal" title="Brake/Reverse (Key S)">BRAKE</button>
+        <button id="btn-gas" class="touch-btn pedal" title="Gas/Accelerate (Key W)">GAS</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Loading Screen Overlay -->
+  <div id="loading-screen">
+    <div class="loading-inner">
+      <div class="loading-logo">🏎️</div>
+      <h2 class="loading-title">ASPHALT ANTIGRAVITY</h2>
+      <p class="loading-sub">Loading Ferrari 458 Italia&hellip;</p>
+      <div class="loading-bar-bg">
+        <div class="loading-bar-fill" id="loading-bar"></div>
+      </div>
+      <p class="loading-pct" id="loading-pct">0%</p>
+    </div>
+  </div>
+
+  <!-- Instruction / Welcome Modal Dialogue -->
+  <div id="welcome-modal" class="glass-panel" style="display:none">
+    <h1>🏎️ FERRARI 458 ITALIA</h1>
+    <p>Welcome to a 3D Free-World sandbox! Travel anywhere you want, drive over stunts, slide through corners, jump off massive ramps, and discover floating rings.</p>
+    
+    <div class="controls-grid">
+      <div class="control-item">
+        <span class="key-badge">W</span> <span class="key-badge">S</span>
+        <span style="font-size: 0.85rem;">Gas / Brake / Rev</span>
+      </div>
+      <div class="control-item">
+        <span class="key-badge">A</span> <span class="key-badge">D</span>
+        <span style="font-size: 0.85rem;">Steer Left / Right</span>
+      </div>
+      <div class="control-item">
+        <span class="key-badge">SPACE</span>
+        <span style="font-size: 0.85rem;">Handbrake / Drift</span>
+      </div>
+      <div class="control-item">
+        <span class="key-badge">R</span>
+        <span style="font-size: 0.85rem;">Reset Car Position</span>
+      </div>
+      <div class="control-item">
+        <span class="key-badge">C</span>
+        <span style="font-size: 0.85rem;">Toggle Camera Mode</span>
+      </div>
+      <div class="control-item">
+        <span style="font-size: 1.2rem;">📱</span>
+        <span style="font-size: 0.85rem;">Full Touch Support</span>
+      </div>
+    </div>
+
+    <button id="btn-start-game" class="btn-primary">🚀 START ENGINE</button>
+  </div>
+
+  <!-- Game execution logic modules -->
+  <script type="module" src="js/game.js?v=10"></script>
+
+</body>
+</html>
